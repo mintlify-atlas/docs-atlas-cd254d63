@@ -1,0 +1,125 @@
+{
+  "projectType": "infrastructure",
+  "projectName": "Homelab: The Data Fortress",
+  "projectDescription": "A comprehensive, declarative NixOS-based homelab configuration managing physical servers, desktops, virtualized environments, and Android devices.",
+  "theme": "aspen",
+  "primaryColor": "#7C3AED",
+  "lightColor": "#A78BFA",
+  "darkColor": "#5B21B6",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/philosophy",
+              "concepts/directory-structure",
+              "concepts/dynamic-discovery"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/prerequisites",
+              "deployment/nixos-systems",
+              "deployment/home-manager",
+              "deployment/nix-on-droid",
+              "deployment/validation"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/systems",
+              "configuration/homes",
+              "configuration/droids",
+              "configuration/modules"
+            ]
+          },
+          {
+            "group": "Operations",
+            "pages": [
+              "operations/secrets-management",
+              "operations/gitops",
+              "operations/development-environment"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/adding-new-system",
+              "guides/creating-modules",
+              "guides/managing-secrets",
+              "guides/contributing"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Module Reference",
+        "groups": [
+          {
+            "group": "NixOS Modules",
+            "pages": [
+              "modules/nixos/overview",
+              "modules/nixos/core",
+              "modules/nixos/desktop",
+              "modules/nixos/hosting"
+            ]
+          },
+          {
+            "group": "Home Manager Modules",
+            "pages": [
+              "modules/home/overview",
+              "modules/home/core",
+              "modules/home/userapps"
+            ]
+          },
+          {
+            "group": "Nix-on-Droid Modules",
+            "pages": [
+              "modules/droid/overview"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Declarative infrastructure-as-code with NixOS and Nix Flakes",
+    "Automatic configuration discovery for systems, homes, and droids",
+    "GitOps-based automatic deployments with comin",
+    "Comprehensive secrets management using agenix and sops-nix",
+    "Multi-platform support: NixOS, Home Manager, and Nix-on-Droid",
+    "Desktop environment configurations (KDE, Hyprland, Cosmic)",
+    "Container orchestration support (k3s, Docker)",
+    "Hardware support for Intel, AMD, and NVIDIA GPUs",
+    "Secure boot with lanzaboote",
+    "Declarative disk management with disko"
+  ],
+  "publicApiSurface": [
+    "nixosConfigurations.lg-laptop",
+    "nixosConfigurations.zephyrus",
+    "nixosConfigurations.moonlight",
+    "nixosConfigurations.docker-node",
+    "homeConfigurations.soriphoono",
+    "homeConfigurations.spookyskelly",
+    "nixOnDroidConfigurations.soriphoono",
+    "nixosModules.core",
+    "nixosModules.desktop",
+    "nixosModules.hosting",
+    "homeModules.core",
+    "homeModules.userapps",
+    "droidModules.default"
+  ]
+}
