@@ -1,0 +1,510 @@
+---
+title: 'Configuring NixOS Systems'
+description: 'Learn how to configure NixOS systems in your homelab'
+icon: 'computer'
+---
+
+## Overview
+
+NixOS system configurations define the operating system settings for physical machines, virtual machines, and containers in your homelab. Each system configuration is stored in the `systems/` directory.
+
+## System Structure
+
+Each system has its own directory under `systems/` containing:
+
+- `default.nix` - Main system configuration
+- `meta.json` - System architecture metadata
+- `disko.nix` - Disk partitioning configuration (optional)
+- `facter.json` - Hardware detection report (optional)
+- `secrets.yaml` - SOPS-encrypted secrets (optional)
+
+### Directory Layout
+
+```
+systems/
+├── lg-laptop/
+│   ├── default.nix
+│   ├── meta.json
+│   ├── disko.nix
+│   ├── facter.json
+│   └── secrets.yaml
+├── zephyrus/
+│   ├── default.nix
+│   ├── meta.json
+│   └── ...
+└── moonlight/
+    └── ...
+```
+
+## System Architecture (meta.json)
+
+Every system must have a `meta.json` file that specifies the target architecture:
+
+```json meta.json
+{"system": "x86_64-linux"}
+```
+
+<ParamField path="system" type="string" required>
+  The NixOS system architecture. Common values:
+  - `x86_64-linux` - 64-bit Intel/AMD
+  - `aarch64-linux` - ARM 64-bit
+  - `i686-linux` - 32-bit Intel/AMD
+</ParamField>
+
+## Basic System Configuration
+
+Here's a minimal system configuration:
+
+```nix systems/example/default.nix
+{pkgs, ...}: {
+  core = {
+    boot.enable = true;
+    
+    networking = {
+      network-manager.enable = true;
+    };
+    
+    users = {
+      username = {
+        hashedPassword = "$y$...";
+        admin = true;
+        shell = pkgs.fish;
+        publicKey = "ssh-ed25519 AAAA...";
+      };
+    };
+  };
+}
+```
+
+## Complete System Examples
+
+<Tabs>
+  <Tab title="Desktop Laptop">
+    A complete configuration for a desktop laptop with KDE Plasma:
+
+    ```nix systems/lg-laptop/default.nix
+    {pkgs, ...}: {
+      imports = [
+        ./disko.nix
+      ];
+
+      core = {
+        nixconf.determinate-nix.enable = true;
+
+        boot = {
+          enable = true;
+          plymouth.enable = true;
+        };
+
+        hardware = {
+          enable = true;
+          reportPath = ./facter.json;
+
+          gpu = {
+            integrated.intel = {
+              enable = true;
+              deviceId = "a7a0";
+            };
+          };
+
+          hid = {
+            tablet.enable = true;
+            xbox_controllers.enable = true;
+          };
+
+          bluetooth.enable = true;
+        };
+
+        gitops = {
+          enable = true;
+          repo = "https://github.com/soriphoono/homelab.git";
+          name = "lg-laptop";
+        };
+
+        secrets = {
+          enable = true;
+          defaultSopsFile = ./secrets.yaml;
+        };
+
+        networking = {
+          network-manager.enable = true;
+          tailscale.enable = true;
+        };
+
+        users = {
+          spookyskelly = {
+            hashedPassword = "$y$j9T$...";
+            admin = true;
+            shell = pkgs.fish;
+            publicKey = "ssh-ed25519 AAAA...";
+          };
+        };
+
+        clamav.enable = true;
+      };
+
+      desktop = {
+        environments.kde.enable = true;
+        features = {
+          printing.enable = true;
+          gaming.enable = true;
+        };
+      };
+    }
+    ```
+  </Tab>
+
+  <Tab title="Gaming/Work Laptop">
+    A configuration for a laptop with hybrid graphics and virtualization:
+
+    ```nix systems/zephyrus/default.nix
+    {pkgs, ...}: {
+      imports = [
+        ./disko.nix
+      ];
+
+      core = {
+        nixconf.determinate-nix.enable = true;
+
+        boot = {
+          enable = true;
+          plymouth.enable = true;
+        };
+
+        hardware = {
+          enable = true;
+          reportPath = ./facter.json;
+
+          gpu = {
+            integrated.amd.enable = true;
+            dedicated.nvidia = {
+              enable = true;
+              laptopMode = true;
+            };
+          };
+
+          hid = {
+            xbox_controllers.enable = true;
+            logitech.enable = true;
+          };
+
+          adb.enable = true;
+          bluetooth.enable = true;
+        };
+
+        secrets = {
+          enable = true;
+          defaultSopsFile = ./secrets.yaml;
+        };
+
+        networking = {
+          network-manager.enable = true;
+          tailscale.enable = true;
+        };
+
+        users = {
+          soriphoono = {
+            hashedPassword = "$6$...";
+            admin = true;
+            shell = pkgs.fish;
+            extraGroups = ["docker"];
+            publicKey = "ssh-ed25519 AAAA...";
+            subUidRanges = [
+              {
+                startUid = 100000;
+                count = 65536;
+              }
+            ];
+            subGidRanges = [
+              {
+                startGid = 100000;
+                count = 65536;
+              }
+            ];
+          };
+        };
+
+        clamav.enable = true;
+      };
+
+      desktop = {
+        environments.kde.enable = true;
+        features = {
+          printing.enable = true;
+          virtualisation = {
+            enable = true;
+            talos.enable = true;
+          };
+          gaming.enable = true;
+        };
+        services.asusd.enable = true;
+      };
+
+      hosting.single-node.enable = true;
+    }
+    ```
+  </Tab>
+
+  <Tab title="Server">
+    A minimal server configuration:
+
+    ```nix systems/server/default.nix
+    {pkgs, ...}: {
+      core = {
+        boot.enable = true;
+
+        networking = {
+          openssh.enable = true;
+          tailscale.enable = true;
+        };
+
+        users = {
+          admin = {
+            hashedPassword = "$6$...";
+            admin = true;
+            shell = pkgs.bash;
+            publicKey = "ssh-ed25519 AAAA...";
+          };
+        };
+
+        secrets = {
+          enable = true;
+          defaultSopsFile = ./secrets.yaml;
+        };
+      };
+
+      hosting.single-node.enable = true;
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Configuration Modules
+
+### Core Module
+
+The `core` namespace contains essential system configuration:
+
+<ParamField path="core.boot.enable" type="boolean" default="false">
+  Enable bootloader configuration
+</ParamField>
+
+<ParamField path="core.boot.plymouth.enable" type="boolean" default="false">
+  Enable Plymouth boot splash screen
+</ParamField>
+
+<ParamField path="core.hardware.enable" type="boolean" default="false">
+  Enable hardware support and detection
+</ParamField>
+
+<ParamField path="core.hardware.reportPath" type="path">
+  Path to facter.json hardware report for automatic configuration
+</ParamField>
+
+<ParamField path="core.networking.network-manager.enable" type="boolean" default="false">
+  Enable NetworkManager for desktop systems
+</ParamField>
+
+<ParamField path="core.networking.openssh.enable" type="boolean" default="false">
+  Enable OpenSSH server
+</ParamField>
+
+<ParamField path="core.networking.tailscale.enable" type="boolean" default="false">
+  Enable Tailscale VPN
+</ParamField>
+
+<ParamField path="core.gitops.enable" type="boolean" default="false">
+  Enable automatic GitOps updates
+</ParamField>
+
+<ParamField path="core.gitops.repo" type="string">
+  Git repository URL for GitOps
+</ParamField>
+
+<ParamField path="core.gitops.name" type="string">
+  System name in the repository
+</ParamField>
+
+<ParamField path="core.secrets.enable" type="boolean" default="false">
+  Enable SOPS secrets management
+</ParamField>
+
+<ParamField path="core.secrets.defaultSopsFile" type="path">
+  Default SOPS secrets file
+</ParamField>
+
+### Desktop Module
+
+The `desktop` namespace configures desktop environments:
+
+<ParamField path="desktop.environments.kde.enable" type="boolean" default="false">
+  Enable KDE Plasma desktop
+</ParamField>
+
+<ParamField path="desktop.environments.cosmic.enable" type="boolean" default="false">
+  Enable COSMIC desktop
+</ParamField>
+
+<ParamField path="desktop.features.gaming.enable" type="boolean" default="false">
+  Enable gaming support (Steam, Lutris, etc.)
+</ParamField>
+
+<ParamField path="desktop.features.printing.enable" type="boolean" default="false">
+  Enable CUPS printing support
+</ParamField>
+
+<ParamField path="desktop.features.virtualisation.enable" type="boolean" default="false">
+  Enable virtualization (QEMU, libvirt, etc.)
+</ParamField>
+
+<ParamField path="desktop.services.asusd.enable" type="boolean" default="false">
+  Enable ASUS laptop support (ROG laptops)
+</ParamField>
+
+### Hosting Module
+
+<ParamField path="hosting.single-node.enable" type="boolean" default="false">
+  Enable single-node hosting services (Docker, Traefik, etc.)
+</ParamField>
+
+<ParamField path="hosting.clustering.enable" type="boolean" default="false">
+  Enable Kubernetes clustering support
+</ParamField>
+
+## User Configuration
+
+Users are defined in the `core.users` attribute set:
+
+```nix
+core.users = {
+  username = {
+    hashedPassword = "$6$...";
+    admin = true;
+    shell = pkgs.fish;
+    publicKey = "ssh-ed25519 AAAA...";
+    extraGroups = ["docker" "libvirt"];
+  };
+};
+```
+
+<ParamField path="core.users.<name>.hashedPassword" type="string" required>
+  Password hash generated with `mkpasswd`
+</ParamField>
+
+<ParamField path="core.users.<name>.admin" type="boolean" default="false">
+  Grant sudo/wheel access
+</ParamField>
+
+<ParamField path="core.users.<name>.shell" type="package" default="pkgs.bash">
+  User's default shell
+</ParamField>
+
+<ParamField path="core.users.<name>.publicKey" type="string">
+  SSH public key for authentication
+</ParamField>
+
+<ParamField path="core.users.<name>.extraGroups" type="list">
+  Additional groups for the user
+</ParamField>
+
+## Hardware Configuration
+
+### GPU Support
+
+<Tabs>
+  <Tab title="Intel Integrated">
+    ```nix
+    core.hardware.gpu.integrated.intel = {
+      enable = true;
+      deviceId = "a7a0";
+    };
+    ```
+  </Tab>
+
+  <Tab title="AMD Integrated">
+    ```nix
+    core.hardware.gpu.integrated.amd.enable = true;
+    ```
+  </Tab>
+
+  <Tab title="NVIDIA + AMD Hybrid">
+    ```nix
+    core.hardware.gpu = {
+      integrated.amd.enable = true;
+      dedicated.nvidia = {
+        enable = true;
+        laptopMode = true;
+      };
+    };
+    ```
+  </Tab>
+</Tabs>
+
+### Input Devices
+
+```nix
+core.hardware.hid = {
+  tablet.enable = true;              # Wacom/drawing tablets
+  xbox_controllers.enable = true;    # Xbox controllers
+  logitech.enable = true;            # Logitech devices
+  qmk_keyboards.enable = true;       # QMK keyboards
+};
+```
+
+### Other Hardware
+
+```nix
+core.hardware = {
+  bluetooth.enable = true;  # Bluetooth support
+  adb.enable = true;        # Android Debug Bridge
+};
+```
+
+## Importing Additional Files
+
+You can split configurations across multiple files:
+
+```nix systems/example/default.nix
+{pkgs, ...}: {
+  imports = [
+    ./disko.nix
+    ./hardware.nix
+    ./networking.nix
+  ];
+
+  # Main configuration
+  core = {
+    # ...
+  };
+}
+```
+
+## Using Custom Modules
+
+Import custom modules from the `modules/nixos/` directory:
+
+```nix
+# Custom module is automatically available
+core.hardware.enable = true;
+desktop.environments.kde.enable = true;
+hosting.single-node.enable = true;
+```
+
+All modules in `modules/nixos/` are automatically imported. See the [Modules documentation](/configuration/modules) for details.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Home Manager" icon="house" href="/configuration/homes">
+    Configure user environments and applications
+  </Card>
+  <Card title="Modules" icon="puzzle-piece" href="/configuration/modules">
+    Learn about available modules
+  </Card>
+  <Card title="Secrets" icon="key" href="/operations/secrets-management">
+    Manage sensitive data with SOPS
+  </Card>
+  <Card title="GitOps" icon="git" href="/operations/gitops">
+    Enable automatic updates
+  </Card>
+</CardGroup>

@@ -1,0 +1,496 @@
+---
+title: Desktop Modules
+description: Desktop environment and feature configuration modules
+---
+
+## Overview
+
+Desktop modules provide comprehensive desktop environment configuration including KDE Plasma, COSMIC, Hyprland, gaming support, printing, and system services.
+
+## Available Modules
+
+- [Desktop Environments](#desktop-environments)
+- [Display Managers](#display-managers)
+- [Window Managers](#window-managers)
+- [Features](#features)
+- [Services](#services)
+
+## Base Desktop Module
+
+The base desktop module provides common desktop functionality.
+
+### Module Path
+
+`desktop`
+
+### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable core desktop configurations including PipeWire, Flatpak, and AppImage support.
+</ParamField>
+
+<ParamField path="environment" type="enum" default={null}>
+  The desktop environment code ("kde" or "cosmic"). Automatically set by environment modules.
+</ParamField>
+
+### Features
+
+When enabled, the base desktop module provides:
+
+- **PipeWire** - Modern audio/video server
+- **Flatpak** - Sandboxed application support
+- **AppImage** - Portable application support with binfmt
+- **Geoclue2** - Location services
+- **Automatic Timezone** - Location-based timezone updates
+- **dbus-broker** - High-performance D-Bus implementation
+
+## Desktop Environments
+
+### KDE Plasma 6
+
+Full-featured desktop environment with Wayland support.
+
+#### Module Path
+
+`desktop.environments.kde`
+
+#### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable KDE Plasma 6 desktop environment.
+</ParamField>
+
+#### Usage Example
+
+```nix filename="systems/lg-laptop/default.nix"
+desktop.environments.kde.enable = true;
+```
+
+#### Features
+
+- **Plasma 6** - Latest KDE desktop environment
+- **Wayland Native** - Full Wayland support with XWayland fallback
+- **SDDM** - Automatically configured display manager
+- **Ozone Support** - Electron and Chrome apps use Wayland
+- **Curated Package Set** - Includes Discover and KSystemLog
+- **Excluded Packages** - Removes plasma-browser-integration and Konsole
+
+#### Environment Variables
+
+```bash
+NIXOS_OZONE_WL=1
+ELECTRON_OZONE_PLATFORM_HINT=auto
+```
+
+### COSMIC Desktop
+
+System76's Rust-based desktop environment.
+
+<Note>
+  COSMIC in nixpkgs is not yet stable. See [nixpkgs#259641](https://github.com/NixOS/nixpkgs/issues/259641) for status.
+</Note>
+
+#### Module Path
+
+`desktop.environments.cosmic`
+
+#### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable COSMIC desktop environment.
+</ParamField>
+
+#### Usage Example
+
+```nix
+desktop.environments.cosmic.enable = true;
+```
+
+#### Features
+
+- **Rust-based** - Modern, performant desktop
+- **Wayland Native** - Built for Wayland from the ground up
+- **System76 Scheduler** - Optimized process scheduling
+- **Ozone Support** - Wayland support for Chrome/Electron apps
+- **Data Control** - Extended compositor control
+
+#### Environment Variables
+
+```bash
+NIXOS_OZONE_WL=1
+COSMIC_DATA_CONTROL_ENABLED=1
+```
+
+## Display Managers
+
+### SDDM
+
+Simple Desktop Display Manager for KDE.
+
+#### Module Path
+
+`desktop.environments.display_managers.sddm`
+
+#### Usage
+
+Automatically enabled when using KDE:
+
+```nix
+desktop.environments.kde.enable = true;
+# SDDM is automatically configured
+```
+
+### greetd
+
+Minimal display manager for Wayland compositors.
+
+#### Module Path
+
+`desktop.environments.display_managers.greetd`
+
+Used with custom Wayland setups and Hyprland.
+
+## Window Managers
+
+### Hyprland
+
+Dynamic tiling Wayland compositor.
+
+#### Module Path
+
+`desktop.environments.managers.hyprland`
+
+#### Usage Example
+
+```nix
+desktop.environments.managers.hyprland.enable = true;
+```
+
+#### Features
+
+- **Wayland Compositor** - Modern Wayland-native tiling
+- **UWSM Integration** - Universal Wayland session manager
+- **GPU Acceleration** - Hardware-accelerated rendering
+
+### UWSM (Universal Wayland Session Manager)
+
+Session management for Wayland compositors.
+
+#### Module Path
+
+`desktop.environments.uwsm`
+
+Provides consistent session management across Wayland compositors.
+
+## Features
+
+Optional desktop features that can be enabled independently.
+
+### Gaming
+
+Gaming support with game streaming.
+
+#### Module Path
+
+`desktop.features.gaming`
+
+#### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable gaming integration with Moonlight streaming client.
+</ParamField>
+
+#### Usage Example
+
+```nix filename="systems/lg-laptop/default.nix"
+desktop.features.gaming.enable = true;
+```
+
+#### Included Packages
+
+- **Moonlight** - NVIDIA GameStream and Sunshine game streaming client
+
+### Printing
+
+CUPS printing with network printer discovery.
+
+#### Module Path
+
+`desktop.features.printing`
+
+#### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable printing support with CUPS.
+</ParamField>
+
+#### Usage Example
+
+```nix filename="systems/lg-laptop/default.nix"
+desktop.features.printing.enable = true;
+```
+
+#### Features
+
+- **CUPS** - Common Unix Printing System
+- **CUPS-PDF** - Virtual PDF printer
+- **Avahi** - Network printer discovery with mDNS
+- **NSS mDNS** - Name resolution for .local domains
+
+### Virtualization
+
+Virtual machine and container support.
+
+#### Module Path
+
+`desktop.features.virtualisation`
+
+#### Usage Example
+
+```nix
+desktop.features.virtualisation.enable = true;
+```
+
+#### Features
+
+- **libvirtd** - Virtualization daemon
+- **virt-manager** - VM management GUI
+- **QEMU/KVM** - Hardware virtualization
+
+## Services
+
+System services for desktop functionality.
+
+### PipeWire
+
+Modern audio/video server.
+
+#### Module Path
+
+`desktop.services.pipewire`
+
+#### Features
+
+- **Audio Server** - PulseAudio replacement
+- **ALSA Support** - Compatibility with ALSA applications
+- **JACK Support** - Pro audio routing
+- **Low Latency** - Real-time audio processing
+
+#### Usage
+
+Automatically enabled with `desktop.enable = true`.
+
+### Flatpak
+
+Sandboxed application framework.
+
+#### Module Path
+
+`desktop.services.flatpak`
+
+#### Features
+
+- **Flathub** - Access to thousands of applications
+- **Sandboxing** - Enhanced security for applications
+- **Desktop Integration** - Seamless integration with desktop environments
+
+#### Usage
+
+Automatically enabled with `desktop.enable = true`.
+
+### ASUS Laptop Tools
+
+ASUS-specific laptop utilities.
+
+#### Module Path
+
+`desktop.services.asusd`
+
+#### Features
+
+- **ROG Control** - ASUS ROG laptop controls
+- **Fan Curves** - Custom fan speed profiles
+- **RGB Control** - Keyboard backlight management
+- **Power Profiles** - Performance/balanced/quiet modes
+
+#### Usage Example
+
+```nix
+desktop.services.asusd.enable = true;
+```
+
+## Complete Desktop Examples
+
+### Minimal KDE Setup
+
+```nix
+{
+  core = {
+    boot = {
+      enable = true;
+      plymouth.enable = true;
+    };
+    hardware = {
+      enable = true;
+      reportPath = ./facter.json;
+    };
+    networking.network-manager.enable = true;
+    users.alice = {
+      admin = true;
+      hashedPassword = "...";
+      shell = pkgs.fish;
+    };
+  };
+
+  desktop.environments.kde.enable = true;
+}
+```
+
+### Gaming Laptop with ASUS Tools
+
+```nix filename="systems/gaming-laptop/default.nix"
+{
+  core = {
+    boot = {
+      enable = true;
+      plymouth.enable = true;
+    };
+    hardware = {
+      enable = true;
+      reportPath = ./facter.json;
+      
+      gpu = {
+        integrated.intel = {
+          enable = true;
+          deviceId = "a7a0";
+        };
+        dedicated.nvidia = {
+          enable = true;
+          driver = "latest";
+        };
+      };
+      
+      hid = {
+        xbox_controllers.enable = true;
+      };
+      
+      bluetooth.enable = true;
+    };
+    networking = {
+      network-manager.enable = true;
+      tailscale.enable = true;
+    };
+    users.gamer = {
+      admin = true;
+      hashedPassword = "...";
+    };
+  };
+
+  desktop = {
+    environments.kde.enable = true;
+    features = {
+      gaming.enable = true;
+      printing.enable = true;
+      virtualisation.enable = true;
+    };
+    services.asusd.enable = true;
+  };
+}
+```
+
+### COSMIC Desktop (Experimental)
+
+```nix
+{
+  core = {
+    boot.enable = true;
+    hardware = {
+      enable = true;
+      reportPath = ./facter.json;
+    };
+    networking.network-manager.enable = true;
+    users.bob = {
+      admin = true;
+      hashedPassword = "...";
+    };
+  };
+
+  desktop.environments.cosmic.enable = true;
+}
+```
+
+### Hyprland Tiling Setup
+
+```nix
+{
+  core = {
+    boot.enable = true;
+    hardware.enable = true;
+    networking.network-manager.enable = true;
+    users.tiler = {
+      admin = true;
+      publicKey = "ssh-ed25519 AAAA...";
+    };
+  };
+
+  desktop = {
+    environments = {
+      managers.hyprland.enable = true;
+      uwsm.enable = true;
+      display_managers.greetd.enable = true;
+    };
+  };
+}
+```
+
+## Tools
+
+Additional desktop tools.
+
+### Partition Manager
+
+#### Module Path
+
+`desktop.tools.partition-manager`
+
+KDE Partition Manager for disk management.
+
+## Tips and Best Practices
+
+### Choosing a Desktop Environment
+
+- **KDE Plasma** - Best for users wanting a full-featured, traditional desktop
+- **COSMIC** - Best for System76 hardware or users wanting a modern Rust-based desktop
+- **Hyprland** - Best for power users who want tiling and full customization
+
+### Performance Tuning
+
+- Enable Plymouth for faster boot perception
+- Use Zen kernel for desktop workloads (`core.boot.kernel.package = pkgs.linuxPackages_zen`)
+- Enable hardware acceleration for your GPU
+
+### Wayland vs X11
+
+ All desktop environments in this homelab default to Wayland:
+- Better security isolation
+- Per-monitor refresh rates
+- Improved touchpad gestures
+- Reduced input latency
+
+XWayland is available for legacy X11 applications.
+
+### Desktop Integration with Home-Manager
+
+Desktop settings are typically managed through home-manager configurations in `homes/<user>/`:
+
+```nix filename="homes/alice/default.nix"
+{
+  programs.plasma = {
+    enable = true;
+    # Plasma-specific configs
+  };
+  
+  programs.firefox.enable = true;
+  programs.vscode.enable = true;
+}
+```

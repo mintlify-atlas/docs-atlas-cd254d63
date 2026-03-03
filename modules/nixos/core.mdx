@@ -1,0 +1,584 @@
+---
+title: Core Modules
+description: Essential system configuration modules for NixOS
+---
+
+## Overview
+
+Core modules provide foundational system functionality including boot configuration, networking, user management, secrets, and hardware support.
+
+## Available Modules
+
+- [Boot Configuration](#boot-configuration)
+- [GitOps](#gitops)
+- [Hardware Support](#hardware-support)
+- [Networking](#networking)
+- [Secrets Management](#secrets-management)
+- [User Management](#user-management)
+- [ClamAV Antivirus](#clamav-antivirus)
+
+## Boot Configuration
+
+Configures systemd-boot, ZRAM swap, Plymouth boot splash, and optional secure boot.
+
+### Module Path
+
+`core.boot`
+
+### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable system boot configuration with systemd-boot and ZRAM swap.
+</ParamField>
+
+<ParamField path="plymouth.enable" type="boolean" default={false}>
+  Enable Plymouth boot splash screen for a graphical boot experience.
+</ParamField>
+
+<ParamField path="secure-boot.enable" type="boolean" default={false}>
+  Enable bootloader hardening features via lanzaboote for secure boot support.
+</ParamField>
+
+<ParamField path="kernel.package" type="attrs" default="pkgs.linuxPackages_zen">
+  Kernel package to use. Defaults to Zen kernel for desktop performance.
+</ParamField>
+
+<ParamField path="kernel.params" type="list of string" default="[]">
+  Additional kernel parameters. When Plymouth is enabled, defaults to quiet boot parameters:
+  - `quiet`
+  - `systemd.show_status=false`
+  - `udev.log_level=3`
+</ParamField>
+
+### Usage Example
+
+```nix filename="systems/lg-laptop/default.nix"
+core.boot = {
+  enable = true;
+  plymouth.enable = true;
+};
+```
+
+### Features
+
+- **Systemd-boot** - EFI bootloader with 10 configuration limit
+- **ZRAM Swap** - Compressed RAM swap for better memory utilization
+- **Plymouth** - Graphical boot splash with quiet kernel parameters
+- **Secure Boot** - Optional lanzaboote integration for signed boot
+- **Kernel Tuning** - Sets `fs.inotify.max_user_watches = 524288` for large projects
+
+## GitOps
+
+Automated system updates using the Comin service to pull configuration changes from a Git repository.
+
+### Module Path
+
+`core.gitops`
+
+### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable GitOps-based update cycles on the system.
+</ParamField>
+
+<ParamField path="repo" type="string" required>
+  The URL to retrieve the flake configuration from.
+  
+  Example: `"https://github.com/soriphoono/homelab.git"`
+</ParamField>
+
+<ParamField path="name" type="string" required>
+  The name of the configuration to update from. This should match the system name in your flake.
+  
+  Example: `"lg-laptop"`
+</ParamField>
+
+### Usage Example
+
+```nix filename="systems/lg-laptop/default.nix"
+core.gitops = {
+  enable = true;
+  repo = "https://github.com/soriphoono/homelab.git";
+  name = "lg-laptop";
+};
+```
+
+### How It Works
+
+The GitOps module uses [Comin](https://github.com/nix-community/comin) to:
+1. Poll the specified Git repository's main branch
+2. Detect configuration changes
+3. Automatically rebuild and switch the system configuration
+4. Keep the system synchronized with the repository
+
+## Hardware Support
+
+Automatic hardware detection and configuration using facter.
+
+### Module Path
+
+`core.hardware`
+
+### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable hardware support and automatic detection.
+</ParamField>
+
+<ParamField path="reportPath" type="path" required>
+  Path to the facter JSON report file for hardware detection.
+  
+  Example: `./facter.json`
+</ParamField>
+
+### Submodules
+
+- [GPU Support](#gpu-support)
+- [HID Device Support](#hid-device-support)
+- [Bluetooth](#bluetooth)
+- [Android Debug Bridge](#android-debug-bridge)
+
+### GPU Support
+
+#### Integrated GPUs
+
+<Tabs>
+  <Tab title="Intel">
+    ```nix
+    core.hardware.gpu.integrated.intel = {
+      enable = true;
+      deviceId = "a7a0";  # Required for 12th gen or later
+    };
+    ```
+    
+    **Options:**
+    
+    <ParamField path="enable" type="boolean" default={false}>
+      Enable Intel integrated GPU support.
+    </ParamField>
+    
+    <ParamField path="deviceId" type="string" default={null}>
+      The iGPU device ID for 12th generation or later processors.
+    </ParamField>
+    
+    **Features:**
+    - Intel media driver for hardware acceleration
+    - VA-API and VDPAU support
+    - Sets `LIBVA_DRIVER_NAME=iHD`
+  </Tab>
+  
+  <Tab title="AMD">
+    ```nix
+    core.hardware.gpu.integrated.amd.enable = true;
+    ```
+    
+    AMD integrated GPU support with AMDGPU drivers.
+  </Tab>
+</Tabs>
+
+#### Dedicated GPUs
+
+<Tabs>
+  <Tab title="NVIDIA">
+    ```nix
+    core.hardware.gpu.dedicated.nvidia = {
+      enable = true;
+      driver = "latest";  # or "beta", "stable", "production"
+    };
+    ```
+    
+    NVIDIA proprietary driver support.
+  </Tab>
+  
+  <Tab title="AMD">
+    ```nix
+    core.hardware.gpu.dedicated.amd.enable = true;
+    ```
+    
+    AMD dedicated GPU support.
+  </Tab>
+</Tabs>
+
+### HID Device Support
+
+Support for various Human Interface Devices:
+
+```nix
+core.hardware.hid = {
+  tablet.enable = true;              # Wacom/graphics tablets
+  xbox_controllers.enable = true;    # Xbox controller support
+  qmk_keyboards.enable = true;       # QMK programmable keyboards
+  logitech.enable = true;            # Logitech devices
+};
+```
+
+### Bluetooth
+
+```nix
+core.hardware.bluetooth.enable = true;
+```
+
+Enables Bluetooth support with bluez.
+
+### Android Debug Bridge
+
+```nix
+core.hardware.adb.enable = true;
+```
+
+Enables ADB for Android device debugging.
+
+### Complete Hardware Example
+
+```nix filename="systems/lg-laptop/default.nix"
+core.hardware = {
+  enable = true;
+  reportPath = ./facter.json;
+
+  gpu.integrated.intel = {
+    enable = true;
+    deviceId = "a7a0";
+  };
+
+  hid = {
+    tablet.enable = true;
+    xbox_controllers.enable = true;
+  };
+
+  bluetooth.enable = true;
+};
+```
+
+## Networking
+
+Network configuration including static IPs, NetworkManager, VPN, and SSH.
+
+### Module Path
+
+`core.networking`
+
+### Base Options
+
+<ParamField path="ipv4_address" type="string" default={null}>
+  Static IPv4 address for eth0. Not compatible with NetworkManager.
+  
+  Example: `"192.168.1.34"`
+</ParamField>
+
+<ParamField path="ipv6_address" type="string" default={null}>
+  Static IPv6 address for eth0. Not compatible with NetworkManager.
+  
+  Example: `"2a01:4f8:1c1b:16d0::1"`
+</ParamField>
+
+### Submodules
+
+#### NetworkManager
+
+```nix
+core.networking.network-manager.enable = true;
+```
+
+Enables NetworkManager for desktop systems with dynamic network configuration.
+
+#### OpenSSH
+
+Always enabled. Configuration at `modules/nixos/core/networking/openssh.nix`:
+
+- Public key authentication only
+- Root login disabled
+- Password authentication disabled
+- SSH agent enabled
+
+#### Tailscale
+
+```nix
+core.networking.tailscale = {
+  enable = true;
+  
+  auth = {
+    enable = true;      # Auto-login with authkey
+    internal = true;    # Use SOPS for authkey storage
+  };
+  
+  service = {
+    exposure = "funnel";  # "serve" or "funnel"
+    port = 8080;          # Port to expose
+  };
+};
+```
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable Tailscale always-on VPN.
+</ParamField>
+
+<ParamField path="auth.enable" type="boolean" default={false}>
+  Enable automatic authentication with authkey.
+</ParamField>
+
+<ParamField path="auth.internal" type="boolean" default={false}>
+  Use SOPS to manage the Tailscale authkey secret internally.
+</ParamField>
+
+<ParamField path="service.exposure" type="enum" default={null}>
+  Service exposure type: `"serve"` (tailnet only) or `"funnel"` (public internet).
+</ParamField>
+
+<ParamField path="service.port" type="port" default={null}>
+  Port to expose on the device's MagicDNS subdomain.
+</ParamField>
+
+**Features:**
+- No-logs mode (`--no-logs-no-support`)
+- Automatic routing features
+- Exit node and LAN access support
+- Firewall integration
+
+#### Netbird
+
+```nix
+core.networking.netbird.enable = true;
+```
+
+Netbird VPN as an alternative to Tailscale.
+
+### Usage Example
+
+```nix filename="systems/lg-laptop/default.nix"
+core.networking = {
+  network-manager.enable = true;
+  tailscale.enable = true;
+};
+```
+
+## Secrets Management
+
+SOPS-based secret management with age encryption.
+
+### Module Path
+
+`core.secrets`
+
+### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable the core secrets module.
+</ParamField>
+
+<ParamField path="defaultSopsFile" type="path" default={null}>
+  The default secrets file to use when no specific file is provided.
+  
+  Example: `./secrets.yaml`
+</ParamField>
+
+### Usage Example
+
+```nix filename="systems/lg-laptop/default.nix"
+core.secrets = {
+  enable = true;
+  defaultSopsFile = ./secrets.yaml;
+};
+```
+
+### How It Works
+
+1. Secrets are encrypted using SOPS with age keys
+2. Host SSH keys are used for age encryption
+3. User age keys are automatically provisioned to `~/.config/sops/age/keys.txt`
+4. Secrets are decrypted at activation time
+
+### Creating Secrets
+
+```yaml filename="systems/lg-laptop/secrets.yaml"
+# Encrypted with: sops secrets.yaml
+networking:
+  tailscale:
+    auth_key: tskey-auth-...
+
+users:
+  spookyskelly:
+    age_key: AGE-SECRET-KEY-...
+```
+
+### Accessing Secrets
+
+```nix
+# In NixOS configuration
+sops.secrets."networking/tailscale/auth_key" = {};
+
+# Reference in config
+serviceConfig.EnvironmentFile = config.sops.templates."tailscale.env".path;
+```
+
+## User Management
+
+Declarative user management with home-manager integration.
+
+### Module Path
+
+`core.users`
+
+### Options
+
+<ParamField path="core.users.<name>" type="attribute set">
+  User definition. Each user is an attribute set with the following options:
+</ParamField>
+
+<ParamField path="admin" type="boolean" default={false}>
+  Whether the user should have admin privileges (adds to wheel group).
+</ParamField>
+
+<ParamField path="hashedPassword" type="string" default={null}>
+  The password hash for the user. Generate with `mkpasswd`.
+  
+  Example: `"$y$j9T$2ClMbK8AGR2tDvxqsQi7N/$VoJZ..."`
+</ParamField>
+
+<ParamField path="publicKey" type="string" default={null}>
+  SSH public key for the user.
+  
+  Example: `"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..."`
+</ParamField>
+
+<ParamField path="shell" type="package" default="pkgs.bashInteractive">
+  The shell for the user.
+  
+  Example: `pkgs.fish`
+</ParamField>
+
+<ParamField path="extraGroups" type="list of string" default="[]">
+  Additional groups for the user.
+  
+  Example: `["docker" "libvirtd"]`
+</ParamField>
+
+<ParamField path="subUidRanges" type="list of submodule" default="[]">
+  Sub-UID ranges for rootless containers.
+</ParamField>
+
+<ParamField path="subGidRanges" type="list of submodule" default="[]">
+  Sub-GID ranges for rootless containers.
+</ParamField>
+
+### Usage Example
+
+```nix filename="systems/lg-laptop/default.nix"
+core.users = {
+  spookyskelly = {
+    hashedPassword = "$y$j9T$2ClMbK8AGR2tDvxqsQi7N/$VoJZ...";
+    admin = true;
+    shell = pkgs.fish;
+    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...";
+  };
+};
+```
+
+### Features
+
+- **Immutable Users** - Users are managed declaratively only
+- **Home-Manager Integration** - Automatically loads user configs from `homes/<user>/` or `homes/<user>@<host>/`
+- **Authentication** - Requires at least one of `hashedPassword` or `publicKey`
+- **Shell Support** - Automatically enables Fish if any user uses it
+- **Admin Privileges** - Admin users get sudo without password by default
+
+### Home-Manager Integration
+
+The module automatically imports home-manager configurations:
+
+```
+homes/
+├── spookyskelly/          # User-wide config
+│   └── default.nix
+└── spookyskelly@lg-laptop/ # Host-specific config
+    └── default.nix
+```
+
+## ClamAV Antivirus
+
+Comprehensive ClamAV configuration with daemon, scanner, on-access scanning, and third-party signatures.
+
+### Module Path
+
+`core.clamav`
+
+### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable ClamAV antivirus daemon, updater, scanner, fangfrisch, and on-access scanner.
+</ParamField>
+
+<ParamField path="scanDirectories" type="list of string" default={[]}>
+  Directories to scan periodically with the ClamAV scanner.
+  
+  Default: `["/home" "/root" "/tmp" "/etc" "/var/lib"]`
+</ParamField>
+
+<ParamField path="scanInterval" type="string" default="*-*-* 04:00:00">
+  Systemd calendar expression for scan frequency.
+  
+  Example: `"daily"` or `"*-*-* 04:00:00"`
+</ParamField>
+
+<ParamField path="updaterInterval" type="string" default="hourly">
+  Systemd calendar expression for virus definition updates.
+</ParamField>
+
+<ParamField path="updaterFrequency" type="integer" default={24}>
+  Number of database checks per day (used by freshclam).
+</ParamField>
+
+<ParamField path="fangfrischInterval" type="string" default="hourly">
+  Systemd calendar expression for third-party signature updates.
+</ParamField>
+
+<ParamField path="onAccessPaths" type="list of string" default="auto">
+  Paths for clamonacc on-access scanning. Defaults to user XDG directories.
+</ParamField>
+
+<ParamField path="onAccessPrevention" type="boolean" default={false}>
+  Whether clamonacc blocks file access until scanning completes. Set to true for stricter security (may impact performance).
+</ParamField>
+
+### Usage Example
+
+```nix
+core.clamav = {
+  enable = true;
+  scanDirectories = ["/home" "/srv"];
+  scanInterval = "daily";
+  onAccessPrevention = true;
+};
+```
+
+### Features
+
+- **Daemon (clamd)** - Always-running scan engine
+- **Updater (freshclam)** - Automatic virus definition updates
+- **Scanner** - Scheduled directory scans
+- **Fangfrisch** - Third-party signature updates (URLhaus, Sanesecurity)
+- **On-Access Scanning (clamonacc)** - Real-time file scanning
+- **TCP Socket** - Available on `127.0.0.1:3310`
+
+## Time Zone
+
+Optional global time zone setting.
+
+### Module Path
+
+`core.timeZone`
+
+### Options
+
+<ParamField path="timeZone" type="string" default={null}>
+  The system time zone.
+  
+  Example: `"America/Chicago"`
+</ParamField>
+
+### Usage Example
+
+```nix
+core.timeZone = "America/Chicago";
+```
+
+**Note:** Desktop systems typically use `automatic-timezoned` for location-based time zones.

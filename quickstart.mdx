@@ -1,80 +1,264 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick Start
+description: Get your NixOS homelab running in minutes
 ---
 
-## Get started in three steps
+# Quick Start Guide
 
-Get your documentation site running locally and make your first customization.
+This guide will help you get the homelab infrastructure up and running quickly.
 
-### Step 1: Set up your local environment
+## Prerequisites
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+Before you begin, ensure you have:
+
+<Steps>
+  <Step title="Install Nix with Flakes">
+    Install Nix with Flakes support enabled:
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
+    ```bash
+    curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install
+    ```
     
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
+    <Info>
+    The Determinate Nix installer automatically enables Flakes and provides a better installation experience.
+    </Info>
+  </Step>
+  
+  <Step title="Clone the Repository">
+    Clone your homelab repository:
     
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    git clone <your-repo-url> ~/homelab
+    cd ~/homelab
+    ```
+  </Step>
+  
+  <Step title="Set Up Development Environment (Optional)">
+    Install `direnv` for automatic shell activation:
+    
+    ```bash
+    nix profile install nixpkgs#direnv
+    direnv allow
+    ```
+    
+    Or manually enter the development shell:
+    
+    ```bash
+    nix develop
+    ```
+    
+    <Tip>
+    The dev shell includes all necessary tools: `colmena`, `agenix`, `sops`, `age`, and more.
+    </Tip>
+  </Step>
+</Steps>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+## Validate the Configuration
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+Before deploying, always validate your flake:
 
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
+```bash
+nix flake check
+```
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+This command checks all NixOS systems, Home Manager configurations, and Nix-on-Droid setups for evaluation errors.
 </Note>
+
+The flake check runs multiple validation passes:
+- System evaluation checks for all NixOS configurations
+- Home Manager activation package builds
+- Nix-on-Droid configuration validation
+- Pre-commit hooks and formatting checks
+
+## Deploy Your First System
+
+<Steps>
+  <Step title="Choose Your Configuration Type">
+    Decide which type of configuration you're deploying:
+    
+    - **NixOS System** - Full operating system configuration
+    - **Home Manager** - User environment and dotfiles (standalone)
+    - **Nix-on-Droid** - Android/Termux environment
+  </Step>
+  
+  <Step title="Deploy a NixOS System">
+    For deploying to a NixOS machine:
+    
+    ```bash
+    # Local deployment
+    sudo nixos-rebuild switch --flake .#hostname
+    
+    # Example: Deploy the 'zephyrus' laptop configuration
+    sudo nixos-rebuild switch --flake .#zephyrus
+    ```
+    
+    <Info>
+    The hostname must match a directory name in `systems/`. The flake automatically discovers all systems.
+    </Info>
+    
+    Available system configurations:
+    - `zephyrus` - ASUS ROG Zephyrus laptop with hybrid AMD/NVIDIA graphics
+    - `lg-laptop` - LG Gram laptop configuration
+    - `moonlight` - Server configuration
+    - `docker-node` - Containerized deployment
+  </Step>
+  
+  <Step title="Deploy Home Manager Configuration">
+    For deploying user environment on any system:
+    
+    ```bash
+    # Deploy standalone home configuration
+    home-manager switch --flake .#username
+    
+    # Example: Deploy 'soriphoono' user configuration
+    home-manager switch --flake .#soriphoono
+    ```
+    
+    <Warning>
+    Home Manager configurations bound to specific hosts (e.g., `user@hostname`) are automatically deployed with the NixOS system and should not be deployed standalone.
+    </Warning>
+  </Step>
+  
+  <Step title="Deploy to Android Device">
+    For Nix-on-Droid on Android/Termux:
+    
+    ```bash
+    # On your Android device in Termux
+    nix-on-droid switch --flake .#soriphoono
+    ```
+    
+    <Tip>
+    Make sure you have Termux and Nix-on-Droid installed from F-Droid first.
+    </Tip>
+  </Step>
+</Steps>
+
+## Understanding Home Manager Patterns
+
+The homelab uses a sophisticated naming pattern for Home Manager configurations:
+
+<CardGroup cols={3}>
+  <Card title="Base Configuration" icon="user">
+    **Pattern:** `homes/username/`
+    
+    Base user configuration used everywhere. Example: `homes/soriphoono/`
+  </Card>
+  
+  <Card title="Global Override" icon="globe">
+    **Pattern:** `homes/username@global/`
+    
+    Supplementary config for standalone installs. Combined with base and exported as `homeConfigurations.username`.
+  </Card>
+  
+  <Card title="Host-Specific" icon="server">
+    **Pattern:** `homes/username@hostname/`
+    
+    Machine-specific overrides automatically imported by NixOS. Example: `homes/soriphoono@zephyrus/`
+  </Card>
+</CardGroup>
+
+## Example: Adding a New System
+
+<Steps>
+  <Step title="Create System Directory">
+    Create a new directory in `systems/`:
+    
+    ```bash
+    mkdir -p systems/my-server
+    ```
+  </Step>
+  
+  <Step title="Create Configuration">
+    Create `systems/my-server/default.nix`:
+    
+    ```nix
+    { pkgs, ... }: {
+      # System-level configuration
+      core = {
+        boot.enable = true;
+        hardware.enable = true;
+        
+        networking.network-manager.enable = true;
+        
+        users.myuser = {
+          admin = true;
+          shell = pkgs.fish;
+          publicKey = "ssh-ed25519 AAAA...";
+        };
+      };
+    }
+    ```
+  </Step>
+  
+  <Step title="Add System Metadata (Optional)">
+    Create `systems/my-server/meta.json` for architecture specification:
+    
+    ```json
+    {
+      "system": "x86_64-linux"
+    }
+    ```
+    
+    <Info>
+    If omitted, defaults to `x86_64-linux`.
+    </Info>
+  </Step>
+  
+  <Step title="Deploy">
+    The new system is automatically discovered:
+    
+    ```bash
+    nix flake check  # Validate first
+    sudo nixos-rebuild switch --flake .#my-server
+    ```
+  </Step>
+</Steps>
+
+## Common Operations
+
+### Update Flake Inputs
+
+Update all dependencies:
+
+```bash
+nix flake update
+```
+
+Update specific input:
+
+```bash
+nix flake lock --update-input nixpkgs-weekly
+```
+
+### Check for Vulnerabilities
+
+```bash
+nix run .#check
+```
+
+This runs `vulnix` security audit and full flake validation.
+
+### Format Code
+
+```bash
+nix fmt
+```
+
+Automatically formats all Nix files using `treefmt`.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture Overview" icon="diagram-project" href="/architecture">
+    Learn about the flake structure and module organization
+  </Card>
+  
+  <Card title="Module Configuration" icon="puzzle-piece">
+    Explore available modules in `modules/nixos/`, `modules/home/`, and `modules/droid/`
+  </Card>
+</CardGroup>
+
+<Tip>
+**Pro tip:** Use `nix flake show` to see all available configurations in your flake.
+</Tip>

@@ -1,0 +1,288 @@
+---
+title: GitOps Deployments
+description: Automatic deployments with comin
+---
+
+This homelab uses **comin** for GitOps-based automatic deployments. Systems automatically pull and apply configuration changes from the Git repository, enabling declarative infrastructure management.
+
+## How It Works
+
+Comin is a NixOS service that:
+
+1. Monitors a Git repository for changes
+2. Pulls updates from specified branches
+3. Rebuilds the NixOS configuration
+4. Applies changes automatically
+
+This creates a continuous deployment pipeline where pushing to Git triggers system updates.
+
+## Configuration
+
+The GitOps functionality is provided by the `core.gitops` module:
+
+```nix
+# modules/nixos/core/gitops.nix
+options.core.gitops = {
+  enable = mkEnableOption "Enable gitops based update cycles on system";
+  repo = mkOption {
+    type = types.str;
+    description = "The url to retrieve the flake configuration from";
+    example = "https://github.com/soriphoono/homelab.git";
+  };
+  name = mkOption {
+    type = types.str;
+    description = "The name of the configuration to update from";
+    example = "zephyrus";
+  };
+};
+```
+
+## Enabling GitOps on a System
+
+<Steps>
+  <Step title="Enable the module in your system configuration">
+    Add to your host's configuration:
+    
+    ```nix
+    # systems/zephyrus/default.nix
+    {
+      core.gitops = {
+        enable = true;
+        repo = "https://github.com/soriphoono/homelab.git";
+        name = "zephyrus";
+      };
+    }
+    ```
+  </Step>
+
+  <Step title="Deploy the initial configuration">
+    Apply the configuration manually the first time:
+    
+    ```bash
+    nixos-rebuild switch --flake .#zephyrus
+    ```
+  </Step>
+
+  <Step title="Verify comin is running">
+    Check the service status:
+    
+    ```bash
+    systemctl status comin
+    ```
+    
+    You should see the service is active and monitoring the repository.
+  </Step>
+
+  <Step title="Test automatic deployment">
+    Make a change to your configuration and push to Git:
+    
+    ```bash
+    git add .
+    git commit -m "Test GitOps deployment"
+    git push
+    ```
+    
+    Comin will detect the change and rebuild the system automatically.
+  </Step>
+</Steps>
+
+## Comin Service Configuration
+
+The module translates options into comin's service configuration:
+
+```nix
+services.comin = {
+  enable = true;
+  hostname = cfg.name;
+  remotes = [
+    {
+      name = "origin";
+      url = cfg.repo;
+      branches.main.name = "main";
+    }
+  ];
+};
+```
+
+### Key Parameters
+
+- **hostname**: Matches the flake output name (e.g., `nixosConfigurations.zephyrus`)
+- **remotes**: Git repositories to monitor
+- **branches.main.name**: Which branch to track (typically `main` or `master`)
+
+## GitOps Workflow
+
+### Development Workflow
+
+1. Make changes in a development environment
+2. Test locally with `nixos-rebuild test`
+3. Commit and push to a feature branch
+4. Test on a non-production system
+5. Merge to `main` branch
+6. Production systems automatically deploy
+
+### Rollback Procedure
+
+If a deployment causes issues:
+
+<Steps>
+  <Step title="Revert the Git commit">
+    ```bash
+    git revert HEAD
+    git push
+    ```
+    
+    Comin will automatically deploy the reverted configuration.
+  </Step>
+
+  <Step title="Or use NixOS generations (immediate rollback)">
+    ```bash
+    nixos-rebuild switch --rollback
+    ```
+    
+    This immediately switches to the previous generation without waiting for comin.
+  </Step>
+</Steps>
+
+## Branch Strategy
+
+### Single Branch (Simple)
+
+- All systems track `main`
+- Changes deploy to all systems simultaneously
+- Best for homelab environments
+
+```nix
+branches.main.name = "main";
+```
+
+### Multi-Branch (Advanced)
+
+- Development systems track `develop`
+- Production systems track `main`
+- Allows staged rollouts
+
+```nix
+remotes = [
+  {
+    name = "origin";
+    url = cfg.repo;
+    branches.main.name = "develop"; # For dev systems
+  }
+];
+```
+
+## Monitoring Deployments
+
+### Check comin logs
+
+```bash
+journalctl -u comin -f
+```
+
+This shows real-time updates as comin pulls and deploys changes.
+
+### View deployment history
+
+```bash
+nixos-rebuild list-generations
+```
+
+Shows all system generations with timestamps and activation dates.
+
+## Security Considerations
+
+<Warning>
+  - Use HTTPS or SSH URLs for private repositories
+  - Consider authentication for private repos (deploy keys, tokens)
+  - Monitor comin logs for unauthorized changes
+  - Test critical changes in a staging environment first
+</Warning>
+
+## Authentication for Private Repositories
+
+### Using Deploy Keys
+
+1. Generate an SSH key on the system:
+   ```bash
+   ssh-keygen -t ed25519 -f /root/.ssh/comin_deploy_key
+   ```
+
+2. Add the public key as a deploy key in GitHub/GitLab
+
+3. Configure comin to use the key:
+   ```nix
+   remotes = [
+     {
+       name = "origin";
+       url = "git@github.com:soriphoono/homelab.git";
+       branches.main.name = "main";
+     }
+   ];
+   ```
+
+### Using GitHub Tokens
+
+For HTTPS repositories, embed a token in the URL:
+
+```nix
+url = "https://oauth2:${token}@github.com/soriphoono/homelab.git";
+```
+
+Store the token using agenix for security.
+
+## Disabling GitOps Temporarily
+
+To stop automatic deployments without removing the configuration:
+
+```bash
+systemctl stop comin
+systemctl disable comin
+```
+
+Re-enable with:
+
+```bash
+systemctl enable --now comin
+```
+
+## Troubleshooting
+
+### Comin not pulling changes
+
+Check the repository URL and branch configuration:
+
+```bash
+journalctl -u comin | grep -i error
+```
+
+### Build failures
+
+Comin will retry automatically. Check the logs:
+
+```bash
+journalctl -u comin --since "1 hour ago"
+```
+
+Fix the issue in Git and push a new commit.
+
+### Authentication failures
+
+Verify SSH keys or tokens are correctly configured:
+
+```bash
+# Test SSH access
+sudo -u root ssh -T git@github.com
+
+# Check comin user permissions
+systemctl cat comin | grep User
+```
+
+## Best Practices
+
+- Use atomic commits (one logical change per commit)
+- Write descriptive commit messages
+- Test changes locally before pushing
+- Monitor the first deployment after enabling GitOps
+- Keep secrets in agenix, not in the Git history
+- Use pull requests for critical infrastructure changes

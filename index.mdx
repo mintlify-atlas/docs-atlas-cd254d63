@@ -1,97 +1,114 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: Homelab - The Data Fortress
+description: A comprehensive, declarative NixOS-based homelab configuration managing physical servers, desktops, virtualized environments, and Android devices
 ---
 
-## Setting up
+# Homelab: The Data Fortress
 
-Get your documentation site up and running in minutes.
+A comprehensive, declarative configuration for personal infrastructure built on **NixOS** and **Home Manager**. It manages everything from physical servers and desktops to virtualized environments and Android devices, leveraging **Nix Flakes** for reproducibility and hermetic builds.
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+## Core Philosophy
 
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Declarative Everything" icon="code">
+    If it's not in code, it doesn't exist. Every aspect of your infrastructure is version-controlled and reproducible.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  
+  <Card title="Single Command Invocation" icon="terminal">
+    Deployment and updates are as simple as one command. No manual configuration steps required.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  
+  <Card title="Dynamic Discovery" icon="magnifying-glass">
+    The system automatically finds and imports configurations. No need to manually register every new file or host.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  
+  <Card title="Stability First" icon="shield-check">
+    `nix flake check` is the law. All changes must pass validation before deployment.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Key Features
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="Multi-Platform Support" icon="server">
+    Unified configuration management for NixOS systems, Home Manager (standalone and system-bound), and Nix-on-Droid for Android devices.
+  </Card>
+  
+  <Card title="Automatic Discovery" icon="radar">
+    Flake automatically discovers and imports system, home, and droid configurations from their respective directories.
+  </Card>
+  
+  <Card title="Secrets Management" icon="lock">
+    Integrated secrets management using agenix with encryption based on host SSH keys or age user keys.
+  </Card>
+  
+  <Card title="GitOps Ready" icon="git-alt">
+    Full GitOps workflow support with automatic deployments via Comin and CI/CD validation checks.
+  </Card>
+  
+  <Card title="Modular Architecture" icon="cube">
+    Reusable modules organized by scope: NixOS system-level, Home Manager user-level, and Nix-on-Droid Android-level.
+  </Card>
+  
+  <Card title="Infrastructure as Code" icon="file-code">
+    Complete infrastructure defined in Nix with disko for disk management, lanzaboote for secure boot, and more.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## What You Can Manage
 
-## Need inspiration?
+<Info>
+This homelab configuration supports a wide range of devices and use cases:
+</Info>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+- **Physical Servers** - Full NixOS configurations with hardware-specific settings
+- **Desktop Workstations** - KDE Plasma desktop environments with gaming support
+- **Laptop Systems** - Mobile workstations with power management and hybrid GPU setups
+- **Android Devices** - Termux environments via Nix-on-Droid
+- **Virtual Machines** - Docker, QEMU/KVM, and Talos Kubernetes clusters
+- **User Environments** - Consistent dotfiles and applications across all systems
+
+## Quick Example
+
+Here's how simple it is to deploy a new system:
+
+```bash
+# Clone the repository
+git clone <your-repo-url> homelab
+cd homelab
+
+# Enable development environment
+direnv allow  # or: nix develop
+
+# Deploy a NixOS system
+nixos-rebuild switch --flake .#hostname
+
+# Deploy a Home Manager configuration
+home-manager switch --flake .#username
+```
+
+<Tip>
+The entire homelab configuration is validated on every change with `nix flake check`, ensuring stability and catching errors before deployment.
+</Tip>
+
+## Architecture Highlights
+
+The repository uses a **Flake-based architecture** with intelligent automatic discovery:
+
+- **Systems** (`systems/`) - Each directory becomes a NixOS configuration
+- **Homes** (`homes/`) - User configurations with base, global, and host-specific overrides
+- **Droids** (`droids/`) - Android device configurations for Termux
+- **Modules** (`modules/`) - Reusable logic organized by platform
+- **Packages** (`pkgs/`) - Custom packages and overlays
+
+## Ready to Get Started?
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get your homelab up and running in minutes
+  </Card>
+  
+  <Card title="Architecture" icon="diagram-project" href="/architecture">
+    Understand the flake structure and design patterns
+  </Card>
+</CardGroup>

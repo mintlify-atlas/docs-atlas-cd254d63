@@ -1,0 +1,239 @@
+---
+title: Adding a New System
+description: Step-by-step guide to adding a new system to your homelab
+---
+
+This guide walks you through adding a new NixOS system to your homelab infrastructure.
+
+## Prerequisites
+
+- A running NixOS installation or target machine
+- SSH access to the target system
+- Your SSH public key for authentication
+- System hostname decided
+
+## Creating a New System
+
+<Steps>
+  <Step title="Create Issue First">
+    Following the Issue-First policy, create a GitHub issue describing the new system:
+    
+    ```bash
+    # Example issue title:
+    # "feat: add production-server system configuration"
+    ```
+    
+    Include details about:
+    - System purpose (desktop, server, container)
+    - Hardware specifications
+    - Required modules and features
+  </Step>
+
+  <Step title="Create Feature Branch">
+    Create a short-lived branch from `main`:
+    
+    ```bash
+    git checkout -b dev-add-production-server
+    ```
+  </Step>
+
+  <Step title="Create System Directory">
+    Create a new directory under `systems/` with your system hostname:
+    
+    ```bash
+    mkdir -p systems/production-server
+    cd systems/production-server
+    ```
+  </Step>
+
+  <Step title="Create System Configuration">
+    Create a `default.nix` file with your system configuration:
+    
+    ```nix systems/production-server/default.nix
+    {
+      pkgs,
+      modulesPath,
+      ...
+    }: {
+      imports = [
+        (modulesPath + "/virtualisation/proxmox-lxc.nix")
+      ];
+
+      core = {
+        gitops = {
+          enable = true;
+          repo = "https://github.com/yourusername/homelab.git";
+          name = "production-server";
+        };
+
+        networking = {
+          lxc.enable = true;
+          tailscale.enable = true;
+        };
+
+        users = {
+          yourusername = {
+            hashedPassword = "$6$...";
+            admin = true;
+            shell = pkgs.fish;
+            extraGroups = ["input"];
+            publicKey = "ssh-ed25519 AAAA...";
+          };
+        };
+      };
+
+      # Enable required features
+      hosting.single-node.enable = true;
+    }
+    ```
+  </Step>
+
+  <Step title="Add Disk Configuration (Optional)">
+    If using disko for disk management, create a `disko.nix` file:
+    
+    ```bash
+    touch systems/production-server/disko.nix
+    ```
+    
+    Configure your disk layout according to your needs.
+  </Step>
+
+  <Step title="Register System in Flake">
+    Add your system to the flake outputs in `flake.nix`:
+    
+    ```nix
+    nixosConfigurations = {
+      # ... existing systems
+      production-server = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          ./systems/production-server
+        ];
+      };
+    };
+    ```
+  </Step>
+
+  <Step title="Validate Configuration">
+    Run flake checks to ensure your configuration is valid:
+    
+    ```bash
+    nix flake check
+    ```
+    
+    The pre-commit hooks should handle this automatically, but manual validation ensures everything compiles correctly.
+  </Step>
+
+  <Step title="Commit Changes">
+    Commit your changes using conventional commits:
+    
+    ```bash
+    git add systems/production-server/
+    git commit -m "feat: add production-server system configuration"
+    ```
+  </Step>
+
+  <Step title="Deploy System">
+    Deploy the configuration to your target system:
+    
+    ```bash
+    nixos-rebuild switch --flake .#production-server --target-host root@production-server
+    ```
+  </Step>
+</Steps>
+
+## System Types
+
+<AccordionGroup>
+  <Accordion title="Desktop System">
+    Desktop systems typically include:
+    
+    ```nix
+    desktop = {
+      environments.kde.enable = true;
+      features = {
+        gaming.enable = true;
+        virtualisation.enable = true;
+      };
+    };
+    
+    core.hardware = {
+      bluetooth.enable = true;
+      gpu.dedicated.nvidia.enable = true;
+    };
+    ```
+  </Accordion>
+
+  <Accordion title="Server System">
+    Server systems typically include:
+    
+    ```nix
+    hosting.single-node.enable = true;
+    
+    core.networking = {
+      openssh.enable = true;
+      tailscale.enable = true;
+    };
+    ```
+  </Accordion>
+
+  <Accordion title="Container/LXC System">
+    Container systems use:
+    
+    ```nix
+    imports = [
+      (modulesPath + "/virtualisation/proxmox-lxc.nix")
+    ];
+    
+    core.networking.lxc.enable = true;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Common Configuration Options
+
+### Users
+
+Define users with their configuration:
+
+```nix
+core.users = {
+  username = {
+    hashedPassword = "...";
+    admin = true;  # Adds to wheel group
+    shell = pkgs.fish;
+    extraGroups = ["docker" "input"];
+    publicKey = "ssh-ed25519 ...";
+  };
+};
+```
+
+### Networking
+
+Enable networking modules:
+
+```nix
+core.networking = {
+  openssh.enable = true;
+  tailscale.enable = true;
+  network-manager.enable = true;  # For desktops
+};
+```
+
+### Hardware
+
+Enable hardware support:
+
+```nix
+core.hardware = {
+  bluetooth.enable = true;
+  gpu.dedicated.nvidia.enable = true;
+  hid.logitech.enable = true;
+};
+```
+
+## Next Steps
+
+- [Learn about creating custom modules](/guides/creating-modules)
+- [Set up secrets management](/guides/managing-secrets)
+- [Understand the contribution workflow](/guides/contributing)

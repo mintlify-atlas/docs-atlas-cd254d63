@@ -1,0 +1,690 @@
+---
+title: Hosting Modules
+description: Container orchestration and clustering modules for homelab hosting
+---
+
+## Overview
+
+Hosting modules provide infrastructure for running containerized applications and Kubernetes clusters. Two main deployment patterns are supported:
+
+- **Single-Node** - Docker-based container hosting with Traefik reverse proxy
+- **Clustering** - Multi-node Kubernetes clusters using K3s
+
+## Available Modules
+
+- [Single-Node Hosting](#single-node-hosting)
+- [Kubernetes Clustering](#kubernetes-clustering)
+- [NVIDIA GPU Support](#nvidia-gpu-support)
+
+## Single-Node Hosting
+
+Docker-based container hosting for single-server deployments.
+
+### Module Path
+
+`hosting.single-node`
+
+### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable single-node Docker container hosting with automatic network and plugin management.
+</ParamField>
+
+<ParamField path="extraSettings" type="attribute set" default="{}">
+  Extra settings for the Docker daemon configuration.
+  
+  Example:
+  ```nix
+  {
+    log-driver = "json-file";
+    log-opts = {
+      max-size = "10m";
+      max-file = "3";
+    };
+  }
+  ```
+</ParamField>
+
+<ParamField path="plugins" type="list of submodule" default="[]">
+  List of Docker plugins to automatically install and enable.
+  
+  Each plugin has:
+  - `name` - Plugin alias
+  - `image` - Container image of the plugin
+  - `grantAllPermissions` - Auto-grant permissions (default: true)
+</ParamField>
+
+<ParamField path="networks" type="list of string" default="[]">
+  List of Docker networks to automatically create. Networks referenced in `virtualisation.oci-containers.containers` are created automatically.
+</ParamField>
+
+### Usage Example
+
+```nix
+hosting.single-node = {
+  enable = true;
+  
+  extraSettings = {
+    log-driver = "loki";
+    log-opts = {
+      loki-url = "http://localhost:3100/loki/api/v1/push";
+    };
+  };
+  
+  plugins = [
+    {
+      name = "loki";
+      image = "grafana/loki-docker-driver:latest";
+      grantAllPermissions = true;
+    }
+  ];
+  
+  networks = ["monitoring"];
+};
+```
+
+### Features
+
+#### Automatic Network Creation
+
+Networks referenced in container configurations are automatically created:
+
+```nix
+virtualisation.oci-containers.containers.nginx = {
+  image = "nginx:alpine";
+  networks = ["web"];  # Automatically created
+};
+```
+
+#### Docker Plugin Management
+
+Plugins are installed and enabled automatically on system activation:
+
+```nix
+hosting.single-node.plugins = [
+  {
+    name = "loki";
+    image = "grafana/loki-docker-driver:latest";
+    grantAllPermissions = true;
+  }
+];
+```
+
+#### Admin User Docker Access
+
+All users with `admin = true` are automatically added to the `docker` group:
+
+```nix
+core.users.sysadmin = {
+  admin = true;  # Automatically gets Docker access
+};
+```
+
+#### Auto-Pruning
+
+Docker automatically prunes unused images, containers, and volumes to save disk space.
+
+### Container Configuration
+
+Define containers using NixOS's `virtualisation.oci-containers` interface:
+
+```nix
+virtualisation.oci-containers.containers = {
+  nginx = {
+    image = "nginx:alpine";
+    ports = ["80:80" "443:443"];
+    volumes = [
+      "/var/www:/usr/share/nginx/html:ro"
+    ];
+    networks = ["web"];
+    environmentFiles = [
+      config.sops.secrets."nginx/env".path
+    ];
+    extraOptions = [
+      "--label=traefik.enable=true"
+      "--label=traefik.http.routers.nginx.rule=Host(`example.com`)"
+    ];
+  };
+  
+  postgres = {
+    image = "postgres:16-alpine";
+    networks = ["database"];
+    volumes = [
+      "postgres_data:/var/lib/postgresql/data"
+    ];
+    environment = {
+      POSTGRES_DB = "myapp";
+      POSTGRES_USER = "myapp";
+    };
+    environmentFiles = [
+      config.sops.secrets."postgres/env".path
+    ];
+  };
+};
+```
+
+## Reverse Proxy
+
+### Traefik
+
+Traefik reverse proxy for automatic service discovery and SSL.
+
+#### Module Path
+
+`hosting.single-node.modules.reverse-proxy.traefik`
+
+#### Usage Example
+
+```nix
+hosting.single-node = {
+  enable = true;
+  
+  modules.reverse-proxy.traefik = {
+    enable = true;
+    domain = "example.com";
+    email = "admin@example.com";
+  };
+};
+```
+
+#### Features
+
+- **Automatic Service Discovery** - Discovers containers via Docker labels
+- **Let's Encrypt SSL** - Automatic SSL certificate management
+- **HTTP/HTTPS** - Automatic HTTP to HTTPS redirect
+- **Dashboard** - Web UI for monitoring routes
+
+#### Container Labeling
+
+Expose containers through Traefik using labels:
+
+```nix
+virtualisation.oci-containers.containers.myapp = {
+  image = "myapp:latest";
+  networks = ["web"];
+  extraOptions = [
+    "--label=traefik.enable=true"
+    "--label=traefik.http.routers.myapp.rule=Host(`myapp.example.com`)"
+    "--label=traefik.http.routers.myapp.entrypoints=websecure"
+    "--label=traefik.http.routers.myapp.tls.certresolver=letsencrypt"
+    "--label=traefik.http.services.myapp.loadbalancer.server.port=8080"
+  ];
+};
+```
+
+## Standalone Services
+
+Pre-configured standalone services for common use cases.
+
+### Docker Games Server
+
+#### Module Path
+
+`hosting.single-node.standalone.docker-games-server`
+
+Deployment pattern for game server containers.
+
+## Kubernetes Clustering
+
+Multi-node Kubernetes clusters using K3s.
+
+### Module Path
+
+`hosting.clustering.backends.k3s`
+
+### Options
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable K3s Kubernetes backend.
+</ParamField>
+
+<ParamField path="mode" type="enum" default="leader">
+  Node role in the cluster:
+  - `"leader"` - Initial control plane node (cluster init)
+  - `"server"` - Additional control plane node
+  - `"agent"` - Worker node
+</ParamField>
+
+<ParamField path="leaderIP" type="string" default={null}>
+  IP address of the K3s leader node. Required for server and agent nodes.
+  
+  Example: `"https://10.0.0.10:6443"`
+</ParamField>
+
+<ParamField path="nodeIP" type="string" default={null}>
+  IP address of this K3s node for cluster communication.
+  
+  Example: `"10.0.0.11"`
+</ParamField>
+
+### Cluster Setup
+
+#### Leader Node
+
+The first control plane node that initializes the cluster:
+
+```nix filename="systems/k3s-leader/default.nix"
+{
+  core = {
+    boot.enable = true;
+    networking = {
+      ipv4_address = "10.0.0.10";
+      tailscale.enable = true;
+    };
+    secrets = {
+      enable = true;
+      defaultSopsFile = ./secrets.yaml;
+    };
+    users.k8s-admin = {
+      admin = true;
+      publicKey = "ssh-ed25519 AAAA...";
+    };
+  };
+
+  hosting.clustering.backends.k3s = {
+    enable = true;
+    mode = "leader";
+    nodeIP = "10.0.0.10";
+  };
+}
+```
+
+#### Server Node (Additional Control Plane)
+
+Additional control plane nodes for high availability:
+
+```nix filename="systems/k3s-server-2/default.nix"
+{
+  hosting.clustering.backends.k3s = {
+    enable = true;
+    mode = "server";
+    leaderIP = "https://10.0.0.10:6443";
+    nodeIP = "10.0.0.11";
+  };
+}
+```
+
+#### Agent Node (Worker)
+
+Worker nodes that run application workloads:
+
+```nix filename="systems/k3s-worker-1/default.nix"
+{
+  hosting.clustering.backends.k3s = {
+    enable = true;
+    mode = "agent";
+    leaderIP = "https://10.0.0.10:6443";
+    nodeIP = "10.0.0.20";
+  };
+}
+```
+
+### Cluster Token Management
+
+K3s cluster tokens are managed through SOPS secrets:
+
+```yaml filename="systems/k3s-leader/secrets.yaml"
+hosting:
+  k3s:
+    token: K10abc123...  # Shared token for all nodes
+```
+
+All nodes must have access to the same token secret at:
+- Secret path: `hosting/k3s/token`
+- File location: `/var/lib/rancher/k3s/server/node-token`
+
+### Firewall Configuration
+
+The K3s module automatically opens required ports:
+
+<ParamField path="TCP 6443" type="port">
+  Kubernetes API server - Required for kubectl and pod API access
+</ParamField>
+
+<ParamField path="TCP 2379-2380" type="port">
+  etcd - Required for high-availability embedded etcd
+</ParamField>
+
+<ParamField path="UDP 8472" type="port">
+  Flannel VXLAN - Required for multi-node inter-node networking
+</ParamField>
+
+### Features
+
+#### Embedded etcd High Availability
+
+Multiple server nodes provide control plane redundancy:
+
+```nix
+# Leader node initializes cluster
+mode = "leader";
+
+# Additional servers join for HA
+mode = "server";
+leaderIP = "https://leader-ip:6443";
+```
+
+#### Graceful Node Shutdown
+
+Pods are gracefully terminated during system shutdown:
+
+```nix
+hosting.clustering.backends.k3s = {
+  enable = true;
+  # Graceful shutdown is enabled automatically
+};
+```
+
+#### Flannel Networking
+
+Built-in CNI for pod networking:
+- VXLAN overlay network (UDP 8472)
+- Automatic IP address management
+- Multi-node pod communication
+
+### Accessing the Cluster
+
+From the leader node:
+
+```bash
+# Access cluster as root
+sudo k3s kubectl get nodes
+
+# Copy kubeconfig for admin user
+sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+sudo chown $USER:$USER ~/.kube/config
+
+# Update server address
+sed -i 's/127.0.0.1/10.0.0.10/' ~/.kube/config
+
+# Now kubectl works
+kubectl get nodes
+```
+
+### Example: 3-Node Cluster
+
+#### Network Topology
+
+```
+10.0.0.10 - k3s-leader   (control plane)
+10.0.0.11 - k3s-server-2 (control plane)
+10.0.0.20 - k3s-worker-1 (worker)
+```
+
+#### Leader Configuration
+
+```nix filename="systems/k3s-leader/default.nix"
+{
+  networking.hostName = "k3s-leader";
+  
+  core = {
+    boot.enable = true;
+    networking.ipv4_address = "10.0.0.10";
+    secrets = {
+      enable = true;
+      defaultSopsFile = ./secrets.yaml;
+    };
+  };
+
+  hosting.clustering.backends.k3s = {
+    enable = true;
+    mode = "leader";
+    nodeIP = "10.0.0.10";
+  };
+}
+```
+
+#### Server Configuration
+
+```nix filename="systems/k3s-server-2/default.nix"
+{
+  networking.hostName = "k3s-server-2";
+  
+  core = {
+    boot.enable = true;
+    networking.ipv4_address = "10.0.0.11";
+    secrets = {
+      enable = true;
+      defaultSopsFile = ./secrets.yaml;
+    };
+  };
+
+  hosting.clustering.backends.k3s = {
+    enable = true;
+    mode = "server";
+    leaderIP = "https://10.0.0.10:6443";
+    nodeIP = "10.0.0.11";
+  };
+}
+```
+
+#### Worker Configuration
+
+```nix filename="systems/k3s-worker-1/default.nix"
+{
+  networking.hostName = "k3s-worker-1";
+  
+  core = {
+    boot.enable = true;
+    networking.ipv4_address = "10.0.0.20";
+    secrets = {
+      enable = true;
+      defaultSopsFile = ./secrets.yaml;
+    };
+  };
+
+  hosting.clustering.backends.k3s = {
+    enable = true;
+    mode = "agent";
+    leaderIP = "https://10.0.0.10:6443";
+    nodeIP = "10.0.0.20";
+  };
+}
+```
+
+#### Shared Secrets
+
+```yaml filename="secrets.yaml" 
+# Same file for all nodes
+hosting:
+  k3s:
+    token: K10abc123def456...  # Generate with: k3s token generate
+```
+
+## NVIDIA GPU Support
+
+Enable GPU access for containerized workloads.
+
+### Module Path
+
+`hosting.enableNvidiaSupport`
+
+### Options
+
+<ParamField path="enableNvidiaSupport" type="boolean" default={false}>
+  Enable NVIDIA Container Toolkit for GPU-accelerated containers. Requires NVIDIA dedicated GPU to be enabled.
+</ParamField>
+
+### Usage Example
+
+```nix
+{
+  core.hardware.gpu.dedicated.nvidia.enable = true;
+  
+  hosting = {
+    single-node.enable = true;
+    enableNvidiaSupport = true;
+  };
+}
+```
+
+### Docker GPU Access
+
+Once enabled, containers can access GPUs:
+
+```nix
+virtualisation.oci-containers.containers.stable-diffusion = {
+  image = "pytorch/pytorch:latest";
+  extraOptions = [
+    "--gpus=all"
+  ];
+};
+```
+
+### Kubernetes GPU Access
+
+For K3s clusters:
+
+1. Enable on GPU-equipped nodes:
+   ```nix
+   hosting = {
+     clustering.backends.k3s.enable = true;
+     enableNvidiaSupport = true;
+   };
+   ```
+
+2. Deploy NVIDIA device plugin:
+   ```bash
+   kubectl apply -f https://raw.githubusercontent.com/NVIDIA/k8s-device-plugin/main/nvidia-device-plugin.yml
+   ```
+
+3. Request GPUs in pods:
+   ```yaml
+   resources:
+     limits:
+       nvidia.com/gpu: 1
+   ```
+
+## Complete Hosting Examples
+
+### Single-Node Web Server
+
+```nix
+{
+  core = {
+    boot.enable = true;
+    networking = {
+      ipv4_address = "192.168.1.100";
+      tailscale = {
+        enable = true;
+        service = {
+          exposure = "funnel";
+          port = 443;
+        };
+      };
+    };
+    secrets = {
+      enable = true;
+      defaultSopsFile = ./secrets.yaml;
+    };
+    users.webmaster = {
+      admin = true;
+      publicKey = "ssh-ed25519 AAAA...";
+    };
+  };
+
+  hosting.single-node = {
+    enable = true;
+    
+    modules.reverse-proxy.traefik = {
+      enable = true;
+      domain = "example.com";
+      email = "admin@example.com";
+    };
+  };
+  
+  virtualisation.oci-containers.containers = {
+    wordpress = {
+      image = "wordpress:latest";
+      networks = ["web" "database"];
+      extraOptions = [
+        "--label=traefik.enable=true"
+        "--label=traefik.http.routers.wordpress.rule=Host(`blog.example.com`)"
+      ];
+      environment = {
+        WORDPRESS_DB_HOST = "mysql";
+        WORDPRESS_DB_NAME = "wordpress";
+      };
+      environmentFiles = [
+        config.sops.secrets."wordpress/env".path
+      ];
+    };
+    
+    mysql = {
+      image = "mysql:8";
+      networks = ["database"];
+      volumes = ["mysql_data:/var/lib/mysql"];
+      environmentFiles = [
+        config.sops.secrets."mysql/env".path
+      ];
+    };
+  };
+}
+```
+
+### GPU-Accelerated AI Server
+
+```nix
+{
+  core = {
+    boot.enable = true;
+    hardware.gpu.dedicated.nvidia = {
+      enable = true;
+      driver = "latest";
+    };
+    networking.tailscale.enable = true;
+    users.ml-engineer = {
+      admin = true;
+      publicKey = "ssh-ed25519 AAAA...";
+    };
+  };
+
+  hosting = {
+    single-node.enable = true;
+    enableNvidiaSupport = true;
+  };
+  
+  virtualisation.oci-containers.containers.ollama = {
+    image = "ollama/ollama:latest";
+    ports = ["11434:11434"];
+    volumes = ["ollama_data:/root/.ollama"];
+    extraOptions = ["--gpus=all"];
+  };
+}
+```
+
+## Tips and Best Practices
+
+### Single-Node Deployment
+
+- Use Traefik for automatic SSL and service discovery
+- Store sensitive data in SOPS secrets, not environment variables
+- Use Docker networks to isolate services
+- Enable auto-pruning to manage disk space
+- Mount data volumes for persistence
+
+### Kubernetes Clustering
+
+- Use at least 3 server nodes for etcd quorum
+- Keep node IPs static (no DHCP)
+- Use Tailscale for secure inter-node communication
+- Store kubeconfig securely
+- Use namespaces to organize workloads
+- Implement resource limits and requests
+
+### Security
+
+- Never expose Docker daemon socket
+- Use SOPS for all secrets
+- Enable Tailscale ACLs
+- Run containers with read-only root filesystem when possible
+- Scan images for vulnerabilities
+- Keep container images updated
+
+### Networking
+
+- Use Tailscale Funnel for public access
+- Create separate Docker networks for different application tiers
+- Use Traefik for internal service mesh
+- Configure proper firewall rules
+- Use DNS names instead of IPs where possible
