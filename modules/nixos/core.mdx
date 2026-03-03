@@ -342,6 +342,51 @@ core.networking.netbird.enable = true;
 
 Netbird VPN as an alternative to Tailscale.
 
+#### LXC Container Networking
+
+```nix
+core.networking.lxc.enable = true;
+```
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable LXC container networking profile.
+</ParamField>
+
+**Features:**
+- Uses systemd-networkd instead of NetworkManager
+- Configures eth0 with DHCP
+- Disables wireless interfaces
+- Enables systemd-resolved
+- Mutual exclusion with NetworkManager and QEMU networking
+
+**Use case:** Optimized for LXC containers on Proxmox or other container platforms.
+
+#### QEMU VM Networking
+
+```nix
+core.networking.qemu = {
+  enable = true;
+  interface = "enp6s18";  # Default Proxmox interface
+};
+```
+
+<ParamField path="enable" type="boolean" default={false}>
+  Enable QEMU VM networking profile.
+</ParamField>
+
+<ParamField path="interface" type="string" default="enp6s18">
+  The network interface to configure for DHCP (standard for Proxmox QEMU VMs).
+</ParamField>
+
+**Features:**
+- Uses systemd-networkd for reliable cloud-init/DHCP
+- Configures specified interface with DHCP
+- Enables QEMU Guest Agent for Proxmox integration
+- Disables wireless interfaces
+- Mutual exclusion with NetworkManager and LXC networking
+
+**Use case:** Optimized for QEMU VMs on Proxmox with automatic guest agent integration.
+
 ### Usage Example
 
 ```nix filename="systems/lg-laptop/default.nix"

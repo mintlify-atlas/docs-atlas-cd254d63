@@ -11,7 +11,7 @@ The homelab uses a modern **Flake-based architecture** with automatic discovery 
 
 The repository is organized around Nix Flakes with intelligent automatic discovery:
 
-```
+```text
 homelab/
 ├── flake.nix              # Main flake definition
 ├── flake.lock             # Locked dependency versions
@@ -64,7 +64,7 @@ Each subdirectory in `systems/` with a `default.nix` is automatically exposed as
 </Info>
 
 **Structure:**
-```
+```text
 systems/
 ├── zephyrus/              # ASUS ROG laptop
 │   ├── default.nix        # Main configuration
@@ -211,7 +211,7 @@ Each directory in `droids/` is automatically exposed as a `nixOnDroidConfigurati
 
 **Purpose:** Reusable, composable configuration modules organized by scope.
 
-```
+```text
 modules/
 ├── nixos/          # System-level modules
 │   ├── core/       # Essential system config
